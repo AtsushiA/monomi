@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read versions
+        id: version
+        run: |
+          header=$(sed -n 's/^[ *]*Version:[[:space:]]*\(.*\)$/\1/p' monomi.php | head -n1 | tr -d '[:space:]')
+          constant=$(sed -n "s/^const VERSION[[:space:]]*=[[:space:]]*'\([^']*\)';/\1/p" monomi.php | head -n1)
+          stable=$(sed -n 's/^Stable tag:[[:space:]]*\(.*\)$/\1/p' readme.txt | head -n1 | tr -d '[:space:]')
+          echo "Plugin header Version: $header"
+          echo "VERSION constant:      $constant"
+          echo "readme Stable tag:     $stable"
+          if [ -z "$header" ] || [ "$header" != "$constant" ] || [ "$header" != "$stable" ]; then
+            echo "::error::The plugin header Version, the VERSION constant and the readme Stable tag must be the same."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag_version="${GITHUB_REF_NAME#v}"
+            echo "Tag version:           $tag_version"
+            if [ "$tag_version" != "$header" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match the plugin version $header."
+              exit 1
+            fi
+          fi
+          echo "version=$header" >> "$GITHUB_OUTPUT"
+
+      - name: Build the zip
+        id: zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          mkdir -p "$dist/monomi"
+          rsync -a --exclude-from=.distignore ./ "$dist/monomi/"
+          test -f "$dist/monomi/monomi.php"
+          test ! -e "$dist/monomi/vendor"
+          zip_name="monomi-${VERSION}.zip"
+          (cd "$dist" && zip -qr "$zip_name" monomi)
+          unzip -l "$dist/$zip_name"
+          echo "path=$dist/$zip_name" >> "$GITHUB_OUTPUT"
+          echo "name=$zip_name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.path }}
+          if-no-files-found: error
+
+      - name: Release notes from readme.txt
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            /^== / { in_log = ($0 == "== Changelog ==") ; if (!in_log) grab = 0; next }
+            in_log && /^= .* =$/ { grab = ($0 == "= " v " ="); next }
+            grab { print }
+          ' readme.txt | sed -e '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Create the GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.zip.outputs.path }}
+        run: |
+          args=(--title "$GITHUB_REF_NAME" --verify-tag)
+          if [ -s "$RUNNER_TEMP/notes.md" ]; then
+            args+=(--notes-file "$RUNNER_TEMP/notes.md")
+          else
+            args+=(--generate-notes)
+          fi
+          case "$GITHUB_REF_NAME" in
+            *-*) args+=(--prerelease) ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "${args[@]}"

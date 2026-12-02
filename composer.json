@@ -1,0 +1,30 @@
+{
+	"name": "mt8/monomi",
+	"description": "Monomi – Update Risk Score: risk scores for pending WordPress plugin updates.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=7.4"
+	},
+	"require-dev": {
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"squizlabs/php_codesniffer": "^3.10",
+		"wp-coding-standards/wpcs": "^3.1",
+		"yoast/wp-test-utils": "^1.2"
+	},
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		},
+		"platform": {
+			"php": "8.3"
+		}
+	},
+	"scripts": {
+		"lint": "phpcs",
+		"phpcs": "phpcs",
+		"phpcbf": "phpcbf",
+		"test": "phpunit --testsuite unit"
+	}
+}

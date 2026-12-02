@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE rss [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+<rss version="2.0"><channel><title>x</title><item><guid>https://wordpress.org/support/topic/x/</guid><title>&xxe;</title><link>https://wordpress.org/support/topic/x/</link><pubDate>Mon, 30 Nov 2026 10:00:00 +0000</pubDate><description>broke</description></item></channel></rss>

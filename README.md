@@ -1,0 +1,107 @@
+# Monomi – Update Risk Score
+
+A WordPress plugin that scores the risk (0–100) of each pending plugin update on your site, with the reasons, so you can decide what to update first and what to test. The reasons come from the changelog, the size of the version change and this site's setup, as well as theme template overrides, a diff of the old and new code, and bug reports in the plugin's WordPress.org support forum.
+
+The design is described in [docs/DESIGN.md](docs/DESIGN.md). The user-facing description is in [readme.txt](readme.txt).
+
+> Scores are triage hints, not predictions. Monomi does not guarantee that an update is safe.
+
+## Features
+
+- **Risk score per pending update**: a 0–100 score, a level (low / medium / high, or *blocker* when the new version's WordPress or PHP requirements are not met), the confidence, the reasons and a recommended action (OK to update / update after a backup / test on staging first / hold).
+- **Rule-based scoring**: version change, skipped releases, WordPress/PHP requirements, "Tested up to", release age, dependent plugins and plugin type. Security fixes in the changelog are shown separately as urgency.
+- **Template overrides**: compares the active theme's overrides of plugin templates (WooCommerce, The Events Calendar, LearnPress, or any plugin's `templates/` / `views/`) with the installed and the new templates (`@version` and SHA-256).
+- **Code diff**: on a manual analysis, downloads the new version's zip from WordPress.org, verifies it against the WordPress.org checksums, reads it without extracting or executing anything, and finds where the theme, other plugins, mu-plugins and published posts use the functions, classes, hooks, blocks and other symbols the update removes or changes.
+- **Support forum**: reads the plugin's WordPress.org support forum RSS and counts bug-report-like topics since the new version was released, compared with what is usual for that forum.
+- **Optional AI correction**: when an AI provider is configured in WordPress, it reads the changelog for the version range and corrects the rule score (−20 to +30).
+- **Where it shows up**: a badge in the update rows of the Plugins screen and Dashboard > Updates, Tools > Monomi (list, details, re-analysis, settings, template overrides), the REST API (`monomi/v1`), WP-CLI (`wp monomi list|analyze|diff|forum|templates|cleanup`) and the Abilities API (`monomi/get-scores`, `monomi/analyze`, `monomi/get-job`, `monomi/get-template-overrides`).
+
+## Requirements
+
+- WordPress 7.0 or later (AI Client, Connectors API and Abilities API)
+- PHP 7.4 or later
+- AI is optional. Monomi only uses the provider configured in **Settings > Connectors**. The plugin has no API keys or secrets of its own; without a provider it works with rule-based scores only.
+
+## Development
+
+```sh
+composer install
+
+composer run lint      # PHPCS (WordPress Coding Standards + PHPCompatibilityWP, PHP 7.4+)
+composer run phpcbf    # Fix what PHPCBF can fix
+composer run test      # Unit tests (no WordPress needed)
+```
+
+### Local site with wp-env
+
+`.wp-env.json` runs WordPress 7.1.5 on PHP 8.3 with this plugin active and debugging on (the log is mapped to `./debug.log`).
+
+```sh
+npx @wordpress/env start          # http://localhost:8888 (admin / password)
+npx @wordpress/env run cli wp plugin install contact-form-7 --version=5.9 --activate
+npx @wordpress/env run cli wp monomi list
+npx @wordpress/env run cli wp monomi analyze --all
+```
+
+To try the AI correction, configure a provider (an Anthropic, Google or OpenAI provider plugin) in Settings > Connectors. The key is stored in WordPress, never in this repository.
+
+### Integration tests
+
+The integration tests run on the WordPress test suite and need Docker (wp-env) or MySQL. Requests to WordPress.org are mocked.
+
+```sh
+# With wp-env
+npx @wordpress/env start
+npx @wordpress/env run tests-cli --env-cwd=wp-content/plugins/monomi \
+  vendor/bin/phpunit --testsuite integration --bootstrap tests/phpunit/bootstrap.php
+
+# Or with a local MySQL
+bin/install-wp-tests.sh wordpress_test root '' localhost latest
+vendor/bin/phpunit --testsuite integration --bootstrap tests/phpunit/bootstrap.php
+```
+
+### CI
+
+`.github/workflows/ci.yml` runs on pushes and pull requests to `main`:
+
+- PHPCS, a PHP syntax check and the unit tests on PHP 7.4, 8.2, 8.3, 8.4 and 8.5
+- the integration tests on the same PHP versions with the latest WordPress and MySQL 8.0
+- Plugin Check (`wordpress/plugin-check-action`)
+
+## Releasing
+
+1. Set the same version in the plugin header (`Version:`) and the `VERSION` constant in `monomi.php`, and in `Stable tag:` in `readme.txt`. Add a `= <version> =` entry under `== Changelog ==` in `readme.txt`.
+2. Push a version tag (`0.9.0` or `v0.9.0`).
+
+`.github/workflows/release.yml` checks that the three versions and the tag match, builds `monomi-<version>.zip` without the files listed in `.distignore` (tests, docs, configuration, `vendor/` and so on), and creates a GitHub Release with the zip attached. The release notes come from the version's changelog entry in `readme.txt`. A tag with a hyphen (for example `1.0.0-rc.1`) makes a pre-release. On pull requests the workflow only builds the zip as a workflow artifact.
+
+To build the zip locally, use [wp-cli/dist-archive-command](https://github.com/wp-cli/dist-archive-command):
+
+```sh
+wp dist-archive . ./build
+```
+
+## Filters
+
+| Filter | Purpose |
+|---|---|
+| `monomi_rule_weights` | Rule weights (`Rule_Scorer::DEFAULT_WEIGHTS`, including `template_*`, `code_*` and `forum_*`) |
+| `monomi_evidence_caps` | Most points each kind of evidence adds (templates 30 / code 60 / forum 25) |
+| `monomi_rule_score` | Rule score after the kinds of evidence are combined |
+| `monomi_ai_adjustment` | Points the AI's correction moves the rule score |
+| `monomi_level_thresholds` | Level thresholds (medium 30 / high 60) |
+| `monomi_recommendation` | Recommended action |
+| `monomi_template_sources` | Template override definitions (`Template_Sources::KNOWN`) |
+| `monomi_forum_keywords` | Patterns for bug-report-like forum topics (`Forum_Monitor::DEFAULT_KEYWORDS`) |
+| `monomi_plugin_categories` | Known slugs per plugin type |
+| `monomi_job_time_budget` | Seconds one job slice may use |
+| `monomi_max_package_bytes` | Largest zip downloaded for the code diff, in bytes |
+| `monomi_package_limits` | Limits when reading a zip |
+| `monomi_changelog_max_length` | Longest changelog sent to the AI, in characters |
+| `monomi_history_size` | History entries kept per plugin |
+| `monomi_analysis_result` | Analysis result before it is stored |
+| `monomi_ai_client` | Replaces the AI client (for tests) |
+
+## License
+
+GPL-2.0-or-later. See the plugin header in `monomi.php` and [readme.txt](readme.txt).

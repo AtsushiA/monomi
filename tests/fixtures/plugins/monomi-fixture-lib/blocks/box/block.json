@@ -1,0 +1,4 @@
+{
+	"name": "mfl/box",
+	"attributes": { "size": { "type": "string" } }
+}

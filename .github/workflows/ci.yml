@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lint-unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '7.4', '8.2', '8.3', '8.4', '8.5' ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer
+      - run: composer install --no-interaction --no-progress
+      - name: PHPCS
+        run: composer run lint
+      - name: PHP syntax
+        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Unit tests
+        run: composer run test
+
+  integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '7.4', '8.2', '8.3', '8.4', '8.5' ]
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports: [ '3306:3306' ]
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+    env:
+      WP_TESTS_DIR: /tmp/wordpress-tests-lib
+    steps:
+      - name: Latest WordPress version
+        id: wp
+        run: |
+          version=$(curl -fsSL https://api.wordpress.org/core/version-check/1.7/ | jq -r '.offers[0].current')
+          test -n "$version" && test "$version" != null
+          echo "Latest WordPress: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer
+          extensions: mysqli
+      - run: sudo apt-get update && sudo apt-get install -y subversion
+      - run: composer install --no-interaction --no-progress
+      - run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1 ${{ steps.wp.outputs.version }} true
+      - run: mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE IF NOT EXISTS wordpress_test'
+      - run: vendor/bin/phpunit --testsuite integration --bootstrap tests/phpunit/bootstrap.php
+
+  plugin-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Latest WordPress version
+        id: wp
+        run: |
+          version=$(curl -fsSL https://api.wordpress.org/core/version-check/1.7/ | jq -r '.offers[0].current')
+          test -n "$version" && test "$version" != null
+          echo "Latest WordPress: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+      - uses: wordpress/plugin-check-action@v1
+        with:
+          slug: 'monomi'
+          wp-version: ${{ steps.wp.outputs.version }}
+          exclude-directories: 'vendor,tests,node_modules,bin,docs,.github,.wordpress-org'
+          exclude-files: 'README.md,composer.json,composer.lock,phpcs.xml.dist,phpunit.xml.dist,.wp-env.json,.distignore,.gitignore,debug.log'

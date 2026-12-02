@@ -1,0 +1,18 @@
+# Dependencies (release zips are built with composer install --no-dev; the plugin has no runtime deps)
+vendor/
+node_modules/
+
+# wp-env
+.wp-env.override.json
+debug.log
+db.sql
+
+# Tests
+.phpunit.result.cache
+
+# Build
+build/
+*.zip
+
+# Local secrets (none are needed; AI keys live in WordPress Settings > Connectors)
+.env
