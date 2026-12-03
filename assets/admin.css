@@ -21,7 +21,15 @@
 .monomi-inline { margin-left: 4px; }
 .monomi-note { color: #50575e; }
 .monomi-collecting { color: #646970; font-style: italic; }
-.monomi-update-core-bar { margin: 8px 0; }
+/* Updates screen: next to core's "Update Plugins" button. The bar is only as wide as its buttons,
+   so they grow only once they wrap, and wrapped buttons share both edges.
+   更新画面: コアの「プラグインを更新」ボタンの横に並べる。並びの幅をボタンの合計幅に合わせているため、
+   ボタンは折り返したときだけ伸び、折り返したボタンの左右両端が揃う（width と flex はセットで変えること）。 */
+.monomi-update-core-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; max-width: 100%; }
+.monomi-update-core-bar > .button { flex: 1 1 auto; }
+/* Out of the flow while empty (no trailing gap), but kept in the accessibility tree for aria-live.
+   空のあいだは並びから外して末尾の余白を消す。aria-live の読み上げのため display: none にはしない。 */
+.monomi-update-core-bar > .monomi-progress:empty { position: absolute; }
 
 /* Updates tab. */
 .monomi-disclaimer { color: #50575e; margin: 12px 0; }
