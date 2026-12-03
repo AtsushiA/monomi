@@ -166,8 +166,8 @@
 			span.innerHTML = data.badges[ file ].html;
 			cell.appendChild( span );
 		} );
-		// Sit next to core's "Update Plugins" button, in the paragraph right above the table.
-		// 表の直前にある、コアの「プラグインを更新」ボタンの段落に入れて横に並べる。見つからなければ段落を新しく作る。
+		// Sit next to core's "Update Plugins" button, in the paragraph right above the table;
+		// create our own paragraph if core's markup has changed.
 		var coreButton = document.getElementById( 'upgrade-plugins' );
 		var bar = coreButton && coreButton.parentNode.nextElementSibling === table ? coreButton.parentNode : null;
 		if ( ! bar ) {
