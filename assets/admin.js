@@ -166,8 +166,15 @@
 			span.innerHTML = data.badges[ file ].html;
 			cell.appendChild( span );
 		} );
-		var bar = document.createElement( 'p' );
-		bar.className = 'monomi-update-core-bar';
+		// Sit next to core's "Update Plugins" button, in the paragraph right above the table;
+		// create our own paragraph if core's markup has changed.
+		var coreButton = document.getElementById( 'upgrade-plugins' );
+		var bar = coreButton && coreButton.parentNode.nextElementSibling === table ? coreButton.parentNode : null;
+		if ( ! bar ) {
+			bar = document.createElement( 'p' );
+			table.parentNode.insertBefore( bar, table );
+		}
+		bar.classList.add( 'monomi-update-core-bar' );
 		var button = document.createElement( 'button' );
 		button.type = 'button';
 		button.className = 'button monomi-analyze-all';
@@ -177,6 +184,5 @@
 		progress.setAttribute( 'aria-live', 'polite' );
 		bar.appendChild( button );
 		bar.appendChild( progress );
-		table.parentNode.insertBefore( bar, table );
 	}
 } )();

@@ -106,6 +106,8 @@ Use the `monomi_rule_weights`, `monomi_evidence_caps`, `monomi_rule_score` (the 
 
 == Changelog ==
 
+* Change: on the Updates screen, "Analyze update risk for all plugins" now sits next to the "Update Plugins" button instead of below it.
+
 = 0.9.2 =
 * Change: the plugin is now named just "Monomi" (was "Monomi – Update Risk Score").
 
